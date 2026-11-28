@@ -1,0 +1,124 @@
+# =============================================================================
+# config_harmony_EN.txt
+# -----------------------------------------------------------------------------
+# Project configuration of the spatial clustering pipeline, shared by
+#   step 1  Anndata_analysis.py        (per-sample analysis)
+#   step 2  multi_sample_integrate.py  (multi-sample integration)
+#
+# Format: one "key <TAB> value" pair per line, exactly two tab separated fields.
+# A line starting with '#' is a comment; comment a key out to fall back to the
+# software default. Do not append comments after a value.
+# =============================================================================
+
+# --- software paths ----------------------------------------------------------
+Rscript	/home/research/software/miniconda3/envs/scRNAseq/bin/Rscript
+python	/home/research/software/miniconda3/envs/Stereo/bin/python
+fastqc	/home/research/software/miniconda3/envs/scRNAseq/bin/fastqc
+saw	/home/research/software/SAW/saw-8.0.1/bin/saw
+spaceranger	/DATA3/usr/litt/software/10X_Genomics/spaceranger-4.1.0/bin/spaceranger
+seqkit	/home/research/software/seqkit/v2.4.0/seqkit
+
+# --- library / project -------------------------------------------------------
+# Stereo-seq: Steoseq_FF, Steoseq_FFPE or EZY; 10x: 10X_Visium or 10X_HD.
+library	Steoseq_FF
+project	scRNA_2.0_BGI_C4_Test
+# Shown in the report only.
+species	Zea_may
+genome_version	GRCh38_release_32
+# NCBI taxonomy id, used by the report only (9606 = human).
+taxID	9606
+
+# --- reference database ------------------------------------------------------
+Genome	/DATA3/usr/litt/database/genome/homo_sapiens/GRCh38_release_32/NonPseudoGene_dnbc4tools_ref
+kit_version	Stereo-seq T FF V1.2
+sequencing_type	PE100_35+100
+
+# --- 10x Genomics Visium / Visium HD only (library = 10X_Visium or 10X_HD) ---
+# spaceranger reference transcriptome (spaceranger count --transcriptome).
+transcriptome	/path/to/refdata-gex-GRCh38-2020-A
+# Visium FFPE probe set, adds --probe-set to spaceranger count.
+probe_set	/path/to/Visium_Human_Transcriptome_Probe_Set_v2.0_GRCh38-2020-A.csv
+# Visium HD slide file, adds --slidefile.
+slidefile	/path/to/VisiumHD_AreaA1_slidefile.csv
+# Visium HD CytAssist image, adds --cytaimage.
+cytassist_image	/path/to/cytassist_image.tiff
+# Keep the BAM file (T) or not (F); F adds --create-bam=false.
+create_bam	F
+# T = continue even when the QC thresholds are not met, F = stop and warn.
+qc_force_pass	F
+
+# --- gene naming and colours -------------------------------------------------
+# T = use gene names for the downstream analysis, F = keep the original IDs.
+gene_name	T
+# Palette used for the discrete annotations: color_41 / color_50 / color_100.
+color_palette	color_41
+
+# --- cell and gene filtering -------------------------------------------------
+# T = apply the QC filtering below, F = keep all bins.
+filter	T
+# Per-bin UMI count range.
+minUMI	200
+maxUMI	20000
+# Per-bin detected-gene range.
+minGene	100
+maxGene	6000
+# Maximum mitochondrial fraction per bin (0.2 = 20%).
+mt_percent	0.2
+# A gene must be detected in at least this many bins.
+mincell	10
+# Mitochondrial gene list, one gene ID or gene name per line.
+mito_gene	/work/home/acwa6ckat9/Stereoseq/ZeaMay_st_sm/mt_genes.txt
+# Gene set removed from the highly variable genes (mitochondrial / ribosomal /
+# chloroplast); the genes stay in the matrix and are only excluded from the HVG.
+rm_hvg_geneset	/work/home/acwa6ckat9/Stereoseq/ZeaMay_st_sm/mt_ribo_cp_genes.txt
+# Gene set force-added to the HVG; disabled in this project.
+#add_hvg_geneset	/work/home/acwa6ckat9/Stereoseq/ZeaMay_st_sm/01.marker_list.txt
+
+# --- dimensionality reduction and clustering ---------------------------------
+# Number of highly variable genes.
+variable_Gene	3000
+# Number of principal components kept.
+nPC	30
+# k for the kNN graph.
+n_neighbors	30
+# UMAP minimum distance.
+min_dist	0.3
+# Leiden resolution.
+resolution	0.15
+# t-SNE perplexity.
+perplexity	30
+
+# --- multi-sample integration ------------------------------------------------
+# T = regress out total counts (and the mitochondrial fraction) before Harmony;
+# F = keep the biological signal (recommended, and used here).
+regress_out	F
+# Maximum number of Harmony iterations.
+harmony_max_iter	20
+# Harmony diversity penalty theta.
+harmony_theta	2
+# T = also draw the UMAP comparison before / after integration.
+integration_umap	T
+
+# --- analysis parameters -----------------------------------------------------
+# T = remove the genes with a global high expression before normalisation.
+global_HEG	F
+# Number of markers shown per cluster.
+topn	5
+# Minimum fraction of bins of a cluster expressing the marker (0-1).
+pts	0.2
+# Spot diameter (pixels) and size multiplier of the spatial plots.
+spot_size	20
+size	5
+
+# --- annotation and differential expression ----------------------------------
+# Annotation method: singleR or celltypist:<model>.pkl.
+annotation_method	singleR
+# T = use the adjusted p-value (p_val_adj) for the marker filter, F = raw p-value.
+Padjust	F
+pvalue	0.05
+# Fold-change threshold; the log2 fold change threshold is log2(FC).
+FC	1.2
+
+# --- functional enrichment / PPI (optional) ----------------------------------
+# Providing a GO database enables the GO / KEGG / PPI modules.
+GO	/work/home/acwa6ckat9/Stereoseq/ZeaMay_st_sm/GO.info
