@@ -1,0 +1,130 @@
+METHODS
+
+Spatial metabolomics data
+
+Four maize (Zea mays B73, RefGen v4) stem sections were analysed: the V6 node,
+the V6 internode, and the upper and lower parts of the V8 internode. Mass
+spectrometry imaging (MSI) was performed on a Bruker timsTOF fleX instrument
+with MALDI-2 ionisation at a pixel size of 50 µm; each section covered
+approximately 1 cm x 1 cm. No MS/MS fragmentation was acquired, so metabolite
+identities are putative and based on accurate mass. After peak picking, the
+vendor object contained 3,761 m/z features and 26,375 pixels across the four
+sections. The object was read with qs 0.27.3 under R 4.5.3 and exported once to
+Matrix Market format; all subsequent analyses used the exported count matrix
+and the registered pixel coordinates supplied with the data.
+
+Per-pixel quality control
+
+For every pixel we recorded the number of detected m/z features, the total ion
+count and the assigned tissue region. No intensity-based filtering was applied,
+because low-abundance pixels still carry spatial information. Detection
+sensitivity differed between sections: the median number of detected features
+per pixel ranged from 803 to 2,473, a roughly three-fold difference. Absolute
+intensities were therefore never compared between sections; all comparisons
+were made after within-section normalisation and are reported as relative
+directions.
+
+Metabolite annotation
+
+Annotations were curated before analysis. For each candidate compound, the
+monoisotopic mass was calculated from its molecular formula, the theoretical
+m/z was derived for the annotated adduct, and the mass error was recalculated
+from the observed m/z. Candidates were retained only if (i) the formula
+contained C, H, N, O, P or S exclusively, (ii) the absolute mass error was
+<= 10 ppm, and (iii) the compound name was not a numeric artefact of the
+vendor table. The resulting table provided the compound name, formula, adduct,
+KEGG identifier and chemical superclass used in all figures.
+
+Registration of MSI pixels to the spatial transcriptome frame
+
+Each MSI section was registered to the matching Stereo-seq section so that
+pixels and transcriptome spots shared one coordinate system. Stereo-seq
+coordinates were converted to µm (1 unit = 0.5 µm), and MSI coordinates were
+already in µm. Registration used a per-section similarity transform with a
+fixed mirror direction determined from section orientation, a rotation angle,
+an isotropic scale constrained to 0.95-1.05, and a translation. Parameters were
+fitted by minimising one minus the soft Dice overlap between rasterised section
+outlines on a 20 µm grid after Gaussian smoothing (sigma = 1.6), using a coarse
+rotation search (1 degree steps within +/-12 degrees of the initial angle)
+followed by Nelder-Mead refinement. Outline Dice values were 0.77-0.85, and the
+median distance from a pixel to the nearest transcriptome spot was 16-16.5 µm.
+Tissue labels (GT, Phl, Xyl, Epi and TB_EP, corresponding to Leiden clusters
+0-4 of the transcriptome data) were transferred to pixels by a k-nearest
+neighbour vote (k = 5). A pixel was labelled only when its nearest spot was
+within 60 µm and at least 60% of the five neighbours agreed; otherwise the
+region was left unassigned.
+
+Normalisation, dimensionality reduction and clustering
+
+Analyses were performed section by section. Merging sections before clustering
+was avoided because of the three-fold sensitivity difference described above
+and because each developmental stage was represented by a single section.
+Counts were normalised with the LogNormalize method (scale factor 10,000) and
+log-transformed. The 2,000 most variable features were selected with the
+variance-stabilising transformation, scaled, and summarised by principal
+component analysis (30 components). A shared nearest-neighbour graph was built
+on the first 15 principal components, and Louvain clustering was run at
+resolutions 0.1-0.9. Resolution 0.4 was used for the main cluster maps and for
+all downstream comparisons. UMAP was used for display only. Cluster numbering is
+independent between sections. To check that clusters followed anatomy rather
+than technical variation, the adjusted Rand index (ARI) between each clustering
+and the transferred tissue labels was recorded for every resolution.
+
+Differential metabolites between clusters
+
+Within each section, every cluster was compared with all remaining pixels using
+a Wilcoxon rank-sum test implemented in presto (wilcoxauc), with Benjamini-
+Hochberg correction within the comparison. A feature was called differential
+when the adjusted p value was < 0.05, the absolute log fold change was >= 1 on
+the natural-log scale (about 2.7-fold), and it was detected in at least 10% of
+the pixels in the cluster. Differential features were determined separately
+for each section, and their union was used for the heatmap. Because each pixel
+was treated as an observation, the p values are driven by pixel number rather
+than by biological replication; they were therefore interpreted together with
+the effect size and with the consistency of the direction across sections.
+
+For the heatmap, cluster means were calculated on the normalised log scale
+(pseudobulk). Each m/z was then z-scored across the clusters of its own section,
+so that sections with different sensitivity contributed comparable patterns;
+z-scores were clipped at +/-2.5. Features and clusters were ordered by
+hierarchical clustering with complete linkage and Euclidean distance. Columns
+were annotated with section and with the tissue region showing the strongest
+over-representation in that cluster (cluster fraction divided by the section
+background fraction), which avoids labelling every cluster as ground tissue.
+
+Cluster-cluster correlations
+
+Pseudobulk profiles were also used to compare clusters. For each section, the
+mean normalised intensity of all 3,761 features was calculated per cluster, and
+Pearson correlation was computed between cluster profiles. The same calculation
+was repeated after pooling the clusters of all four sections (40 clusters), and
+the resulting matrices were displayed as heatmaps with section and region
+annotations.
+
+Spatial abundance maps
+
+For selected m/z features, normalised abundance was calculated as
+log1p(count / pixel library size x 10,000). All four sections were placed in one
+common µm coordinate system, ordered by developmental stage, separated by
+500 µm gaps, and aligned at the bottom edge, so that tissue size and shape are
+shown at true relative scale; one 1 mm scale bar applies to the whole panel.
+Each dot represents one 50 µm MSI pixel. The dot diameter was derived from the
+measured panel size and the pixel spacing, and kept identical across sections.
+A jet colour map was used, with the scale set from zero to the feature maximum
+plus 0.2 (rounded up to 0.1) so that no pixel is clipped; the colour scale is
+therefore feature-specific.
+
+Software and reproducibility
+
+Analyses were run in R 4.5.3 with Seurat 5.5.1, SeuratObject 5.4.0, Matrix
+1.7-6, presto 1.1.0, ggplot2 4.0.3, patchwork 1.3.2, pheatmap and RColorBrewer
+1.1-3. Registration used Python 3.12.13 with NumPy 2.4.6, SciPy 1.17.1 and
+scikit-learn 1.8.0; the vendor qs object was read with qs 0.27.3. The analysis
+is organised into three R scripts: 01_clustering_qc.R (quality control,
+per-section clustering and cluster maps), 02_cluster_markers.R (cluster-level
+differential metabolites, pseudobulk heatmap and cluster correlations) and
+03_spatial_abundance.R (spatial abundance maps). Each script writes a
+session_info.txt file containing the exact R and package versions used at run
+time. All random seeds were fixed (20261026). Default parameters are given at
+the top of each script and can be overridden on the command line. The scripts
+and this methods file are provided in the analysis_code directory.
