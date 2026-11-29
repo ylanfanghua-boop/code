@@ -56,7 +56,7 @@ out_dir   <- file.path(get_arg("--out", "results"), "02_cluster_markers")
 cl_col    <- get_arg("--cluster_col", "cluster_main")
 padj_cut  <- as.numeric(get_arg("--padj", "0.05"))
 logfc_cut <- as.numeric(get_arg("--logfc", "1.0"))
-pct_cut   <- as.numeric(get_arg("--pct_in", "0.1"))
+pct_cut   <- as.numeric(get_arg("--pct_in", "10")  # percentage (0–100))
 top_n     <- as.integer(get_arg("--top_n", "10"))
 seed      <- as.integer(get_arg("--seed", "20261026"))
 

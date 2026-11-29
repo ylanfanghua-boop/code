@@ -1,56 +1,57 @@
-# 玉米茎节空间转录组 + 空间代谢组联合分析 —— 代码说明
+**English** | [简体中文](./README_CN.md)
 
-本目录收录玉米（*Zea mays* B73）茎纵切材料 **Stereo-seq 空间转录组（ST）** 与 **空间代谢组（SM）**
-联合分析的交付代码。共 4 个切片的 bin80（80 × 80 DNB）数据：
+# Integrated Spatial Transcriptomic and Metabolomic Analysis of Maize Stem Nodes — Code Documentation
 
-| 简写 | 切片名 | 说明 |
+This repository contains the analysis code for integrating **Stereo-seq spatial transcriptomics (ST)** and **spatial metabolomics (SM)** of longitudinal stem sections of maize (*Zea mays* B73). The dataset comprises four tissue sections, with ST at bin80 resolution (80 × 80 DNBs) and SM at 50 µm MSI pixel resolution:
+
+| Stage | Section name | Description |
 | --- | --- | --- |
-| V6 | `V6_internode` | V6 期节间 |
-| V6 | `V6_node` | V6 期节 |
-| V8 | `V8_internode_down` | V8 期节间（下段） |
-| V8 | `V8_internode_up` | V8 期节间（上段） |
+| V6 | `V6_internode` | V6-stage internode |
+| V6 | `V6_node` | V6-stage node |
+| V8 | `V8_internode_down` | V8-stage internode (lower segment) |
+| V8 | `V8_internode_up` | V8-stage internode (upper segment) |
 
-ST 聚类（`leiden_0.15`）得到 5 个解剖区域，**全流程统一使用如下注释映射**：
+ST clustering (`leiden_0.15`) identifies five anatomical regions. **The following annotation mapping is used consistently throughout the workflow:**
 
 ```
 0 ~ "GT"; 1 ~ "Xyl"; 2 ~ "Phl"; 3 ~ "Epi"; 4 ~ "TB_EP"
 ```
 
-| cluster | 区域缩写 | 全称 | 中文 |
+| Cluster | Region abbreviation | Full name | Chinese name |
 | --- | --- | --- | --- |
 | 0 | `GT` | Ground tissue | 基本组织 |
 | 1 | `Xyl` | Xylem-associated region | 木质部相关区域 |
 | 2 | `Phl` | Phloem-associated region | 韧皮部相关区域 |
 | 3 | `Epi` | Epidermis-associated region | 表皮相关区域 |
-| 4 | `TB_EP` | Tiller Bud / Ear Primordium（TB/EP） | 分蘖芽 / 穗原基 |
+| 4 | `TB_EP` | Tiller bud / ear primordium (TB/EP) | 分蘖芽 / 穗原基 |
 
-（代码中的标签统一写作 `TB_EP`，对应 TB/EP。）
+(The label `TB_EP` is used consistently in the code to represent TB/EP.)
 
-该映射在 `03.Region_DE_enrichment/02.SM_region_DE_analysis.R` 与
-`03.Region_gene_metabolite_expression.R` 中以 `REGION_MAP` 实现；各脚本的 cluster 配色
-（`CLUSTER_COLOR(S)` / `REGION_COLORS` / `monocle2.R` 的 `.cluster_color_fixed`）也按
-0→4 的顺序依次取值，修改任一文件时必须同步。
+This mapping is implemented as `REGION_MAP` in `03.Region_DE_enrichment/02.SM_region_DE_analysis.R` and `03.Region_gene_metabolite_expression.R`. Cluster color assignments (`CLUSTER_COLOR(S)` / `REGION_COLORS` / `.cluster_color_fixed` in `monocle2.R`) also follow the cluster order 0–4. Any changes must be synchronized across the relevant files.
 
-整套分析分三步：**① 空间聚类 → ② 拟时序（monocle2）→ ③ 区域水平差异分析（ST 与 SM 联合）**。
+The workflow comprises four modules: **(1) ST spatial clustering; (2) pseudotime analysis (monocle2); (3) region-level integrative analysis; and (4) pixel-level spatial metabolomics.** Module 04 is a separate SM analysis branch using registered pixel data.
 
 ```mermaid
 flowchart LR
-  A["SAW v8.0.1<br/>bin80 h5ad ×4"] --> B["01. 空间聚类<br/>scanpy 单样本 + Harmony 整合<br/>Seurat marker"]
-  B --> C["02. 拟时序<br/>monocle2 轨迹 / State / 分支"]
-  B --> D["03-1. SM 点位匹配<br/>FNN 最近邻映射到 ST"]
-  D --> E["03-2. 区域水平代谢物差异<br/>t-test / Wilcoxon"]
-  D --> F["03-3. 区域基因-代谢物表达谱<br/>空间图 + 汇总 Excel"]
+  A["SAW v8.0.1<br/>bin80 h5ad ×4"] --> B["01. Spatial clustering<br/>Single-sample scanpy + Harmony integration<br/>Seurat markers"]
+  B --> C["02. Pseudotime analysis<br/>monocle2 trajectories / State / branches"]
+  B --> D["03-1. SM spot matching<br/>FNN nearest-neighbor mapping to ST"]
+  D --> E["03-2. Region-level differential metabolites<br/>t-test / Wilcoxon"]
+  D --> F["03-3. Regional gene and metabolite profiles<br/>Spatial plots + Excel summary"]
   B --> F
   C --> F
+  G["MSI matrix + registered coordinates"] --> H["04-1. Pixel QC and per-section Louvain clustering"]
+  H --> I["04-2. Differential metabolites / pseudobulk / correlations"]
+  H --> J["04-3. Spatial abundance maps"]
 ```
 
 ---
 
-## 目录总览
+## Repository Structure
 
 ```
 code/
-├── 01.spatial_clustering/          # 空间聚类与 marker（Python scanpy + R Seurat）
+├── 01.spatial_clustering/          # Spatial clustering and markers (Python scanpy + R Seurat)
 │   ├── 01.run_spatial_clustering.sh
 │   ├── config_harmony_EN.txt
 │   ├── method_spatial_clustering.md
@@ -62,229 +63,270 @@ code/
 │   ├── utils/
 │   ├── 02.find_all_markers.R
 │   └── 03.marker_cluster_plots.R
-├── 02.Peseuodtime-analysis/        # monocle2 拟时序
+├── 02.Peseuodtime-analysis/        # monocle2 pseudotime analysis
 │   ├── monocle2.R
 │   └── run_monocle2_single.sh
-└── 03.Region_DE_enrichment/        # ST + SM 区域水平分析
-    ├── 01.ST_SM_spot_matching.R
-    ├── 02.SM_region_DE_analysis.R
-    └── 03.Region_gene_metabolite_expression.R
+├── 03.Region_DE_enrichment/        # Region-level ST and SM analysis
+│   ├── 01.ST_SM_spot_matching.R
+│   ├── 02.SM_region_DE_analysis.R
+│   └── 03.Region_gene_metabolite_expression.R
+└── 04.Spatial_metabolomics/      # Pixel-level spatial metabolomics
+    ├── 01_clustering_qc.R
+    ├── 02_cluster_markers.R
+    ├── 03_spatial_abundance.R
+    └── methods.txt
 ```
 
-> 目录名 `02.Peseuodtime-analysis` 中的拼写（Peseuodtime）为交付时既有的目录名，脚本路径按此引用，未做更名。
+> The original spelling of `02.Peseuodtime-analysis` (Peseuodtime) is retained to preserve compatibility with existing script paths.
 
 ---
 
-## 01. 空间聚类（`01.spatial_clustering/`）
+## 01. Spatial Clustering (`01.spatial_clustering/`)
 
-### 流程
+### Workflow
 
-| 步骤 | 入口 | 内容 | 主要产物 |
+| Step | Entry point | Description | Main output |
 | --- | --- | --- | --- |
-| step 1 | `modules/Anndata_analysis.py` | **单样本分析**：QC（UMI / 基因数 / 线粒体比例 / 可配置基因集打分）、文库大小归一化 + `log1p`、`seurat_v3` HVG（3000）、PCA(30)、kNN(k=30)、t-SNE、UMAP、Leiden(0.15)、cluster marker | `<sample>.single.h5ad` |
-| step 2 | `modules/multi_sample_integrate.py` | **多样本整合**：合并 4 个单样本对象（outer join，`batch` 列记录来源）、重新归一化/HVG/PCA、**Harmony**（θ=2，≤20 次迭代）、重算邻接图 / t-SNE / UMAP / Leiden、cluster marker、组间（sample vs sample）差异 | `<group>.group.h5ad` |
-| 后续 | `02.find_all_markers.R` | 整合对象上的 Seurat `FindAllMarkers`（Wilcoxon，每个 cluster vs 其余），阈值过滤、基因 ID 注释、TSV/RDS 导出 | marker 表 + 对象 rds |
-| 后续 | `03.marker_cluster_plots.R` | 全部 marker 相关图：UMAP/t-SNE、marker 热图、GO BP 汇总、候选基因空间图、激素基因集空间面板、单样本 UMAP/t-SNE | 图件 |
+| step 1 | `modules/Anndata_analysis.py` | **Single-sample analysis**: QC (UMI counts, gene counts, mitochondrial proportion, configurable gene-set scoring), library-size normalization + `log1p`, `seurat_v3` HVG selection (3,000), PCA (30), kNN (k=30), t-SNE, UMAP, Leiden (0.15), and cluster markers | `<sample>.single.h5ad` |
+| step 2 | `modules/multi_sample_integrate.py` | **Multi-sample integration**: merge four single-sample objects (outer join, with sample origin recorded in `batch`), repeat normalization/HVG selection/PCA, **Harmony** (θ=2, ≤20 iterations), recompute the neighborhood graph / t-SNE / UMAP / Leiden, identify cluster markers and perform between-group (sample vs. sample) differential analysis | `<group>.group.h5ad` |
+| Downstream | `02.find_all_markers.R` | Seurat `FindAllMarkers` on the integrated object (Wilcoxon, each cluster vs. all others), threshold-based filtering, gene ID annotation, and TSV/RDS export | Marker tables + RDS object |
+| Downstream | `03.marker_cluster_plots.R` | Marker-related visualizations: UMAP/t-SNE, marker heatmaps, GO BP summaries, spatial plots of candidate genes, spatial panels of hormone-related gene sets, and single-sample UMAP/t-SNE | Figures |
 
-`method_spatial_clustering.md` 是对应的方法学描述（英文，可直接用于论文 Methods），
-其中记录了 QC 阈值、归一化、HVG、降维聚类参数、Harmony 参数、混合度（mixing score）定义、
-marker 与组间差异的筛选条件。
+`method_spatial_clustering.md` provides the corresponding English methodological description, suitable for the Methods section of a manuscript. It documents QC thresholds, normalization, HVG selection, dimensionality reduction and clustering parameters, Harmony parameters, the definition of the mixing score, and filtering criteria for markers and between-group differential analysis.
 
 ### `01.run_spatial_clustering.sh`
 
-一键运行 step 1 + step 2 的驱动脚本，所有配置项都可用环境变量覆盖：
+Driver script for running steps 1 and 2 together. All configuration settings can be overridden using environment variables:
 
-| 变量 | 作用 | 默认值 |
+| Variable | Description | Default |
 | --- | --- | --- |
-| `PYTHON` | 提供 scanpy / anndata / harmonypy / leidenalg 的解释器 | conda `Stereo` 环境 |
-| `MODULES` | 流水线模块目录 | 脚本同级 `modules/` |
-| `CONFIG_SINGLE` / `CONFIG_MULTI` | step 1 / step 2 配置文件 | `config_harmony_EN.txt` |
-| `BASEDIR` | 输入 h5ad 目录（每切片一个 `<sample>.<bin>.h5ad`） | `.../ZeaMay_st_sm/00.h5ad` |
-| `BIN` | bin 分辨率 | `bin80` |
-| `OUT_ROOT` | 输出根目录 | `.../01.clustering` |
-| `SAMPLES` | 参与分析的切片及其顺序 | 4 个切片 |
-| `SUFFIX_GROUP` | 整合模式：`1` = 仅合并不去批次；`batch` = Harmony | `batch` |
-| `STEP` | 要执行的步骤，`1`、`2` 或 `1 2` | `1 2` |
+| `PYTHON` | Python interpreter providing scanpy / anndata / harmonypy / leidenalg | conda `Stereo` environment |
+| `MODULES` | Pipeline module directory | `modules/` alongside the script |
+| `CONFIG_SINGLE` / `CONFIG_MULTI` | Configuration files for steps 1 and 2 | `config_harmony_EN.txt` |
+| `BASEDIR` | Input h5ad directory (one `<sample>.<bin>.h5ad` per section) | `.../ZeaMay_st_sm/00.h5ad` |
+| `BIN` | Bin resolution | `bin80` |
+| `OUT_ROOT` | Root output directory | `.../01.clustering` |
+| `SAMPLES` | Sections included in the analysis and their order | Four sections |
+| `SUFFIX_GROUP` | Integration mode: `1` = merge without batch correction; `batch` = Harmony | `batch` |
+| `STEP` | Steps to execute: `1`, `2`, or `1 2` | `1 2` |
 
-组字符串约定：`<组名>:<case1>__<case2>_vs_<ctrl1>__<ctrl2>/<后缀>`；
-对照组留空（`_vs_/batch`）时只做 cluster 水平分析、跳过样本间比较。
+Group string convention: `<group_name>:<case1>__<case2>_vs_<ctrl1>__<ctrl2>/<suffix>`.
+When the control group is empty (`_vs_/batch`), only cluster-level analysis is performed, and between-sample comparisons are skipped.
 
-输出结构：
+Output structure:
 
 ```
-<OUT_ROOT>/<BIN>/00.single/   # 单样本 h5ad
-<OUT_ROOT>/<BIN>/multi/       # 整合对象、cluster_DE/、sample_DE/、marker 计数表
-<OUT_ROOT>/<BIN>/logs/        # 每样本日志 + 整合日志
+<OUT_ROOT>/<BIN>/00.single/   # Single-sample h5ad files
+<OUT_ROOT>/<BIN>/multi/       # Integrated objects, cluster_DE/, sample_DE/, marker count tables
+<OUT_ROOT>/<BIN>/logs/        # Per-sample logs and integration logs
 ```
 
-> 说明：step 2 的 `modules/multi_sample_integrate.py` 已随本目录提供，它继承
-> `Anndata_analysis` 并复用 `utils/`；`multi_analysis.py` 同样以子进程方式调用它。
+> The step 2 script `modules/multi_sample_integrate.py` is included in this repository. It inherits from `Anndata_analysis` and reuses `utils/`; `multi_analysis.py` also invokes it as a subprocess.
 
 ### `config_harmony_EN.txt`
 
-Tab 分隔的 `key <TAB> value` 两列文本，`#` 开头为注释。主要分组：
+A two-column, tab-delimited text file in `key <TAB> value` format, with comments beginning with `#`. The main parameter groups are:
 
-- 软件路径 / 项目信息（`Rscript`、`python`、`library`、`species`、`Genome` …）
-- 基因命名与配色（`gene_name`、`color_palette`）
-- 过滤阈值（`filter`、`minUMI/maxUMI`、`minGene/maxGene`、`mt_percent`、`mincell`、
-  `mito_gene`、`rm_hvg_geneset`、`add_hvg_geneset`）
-- 降维聚类（`variable_Gene`、`nPC`、`n_neighbors`、`min_dist`、`resolution`、`perplexity`）
-- 整合（`regress_out`、`harmony_max_iter`、`harmony_theta`、`integration_umap`）
-- 分析与注释（`topn`、`pts`、`spot_size`、`size`、`annotation_method`、`Padjust`、`pvalue`、`FC`）
-- 可选的 GO/KEGG/PPI 数据库路径
+- Software paths / project information (`Rscript`, `python`, `library`, `species`, `Genome` …)
+- Gene naming and color schemes (`gene_name`, `color_palette`)
+- Filtering thresholds (`filter`, `minUMI/maxUMI`, `minGene/maxGene`, `mt_percent`, `mincell`, `mito_gene`, `rm_hvg_geneset`, `add_hvg_geneset`)
+- Dimensionality reduction and clustering (`variable_Gene`, `nPC`, `n_neighbors`, `min_dist`, `resolution`, `perplexity`)
+- Integration (`regress_out`, `harmony_max_iter`, `harmony_theta`, `integration_umap`)
+- Analysis and annotation (`topn`, `pts`, `spot_size`, `size`, `annotation_method`, `Padjust`, `pvalue`, `FC`)
+- Optional GO/KEGG/PPI database paths
 
-修改阈值时只改本文件，脚本内不再硬编码。
+To modify thresholds, edit this configuration file rather than hard-coding values in the scripts.
 
 ### `modules/`
 
-| 文件 | 说明 |
+| File | Description |
 | --- | --- |
-| `Anndata_analysis.py` | 单样本 scanpy 分析主体：QC 与小提琴/散点质控图、归一化、HVG、PCA/UMAP/t-SNE、Leiden、marker 与 dot/heatmap/violin/空间表达图；空间图点大小可由 config 的 `spot_size` / `size` 覆盖 |
-| `base.py` | `Base` 基类与公共函数：`paths_from_args()`（解析 `-i/-o/-c/-s` 等参数路径）、`count_cluster_genes()`（统计 marker 数目表）、`safe_save_df()` |
-| `multi_analysis.py` | 多样本分析驱动：按 config 的 `group` 拆出 case/control，逐组提交 `multi_sample_integrate.py`，再汇总 cluster marker 与上/下调 marker 数量表 |
-| `multi_sample_integrate.py` | step 2 主体：`multi_h5ad_analysis(Anndata_analysis)` 完成合并、Harmony、重聚类、cluster marker 与样本间差异 |
+| `Anndata_analysis.py` | Core single-sample scanpy analysis: QC and violin/scatter QC plots, normalization, HVG selection, PCA/UMAP/t-SNE, Leiden, markers and dot plots/heatmaps/violin plots/spatial expression plots. Spatial plot point sizes can be overridden using `spot_size` / `size` in the configuration. |
+| `base.py` | `Base` class and shared functions: `paths_from_args()` (parses paths from arguments such as `-i/-o/-c/-s`), `count_cluster_genes()` (generates marker count tables), and `safe_save_df()` |
+| `multi_analysis.py` | Multi-sample analysis driver: parses case/control groups from the `group` configuration, submits `multi_sample_integrate.py` for each group, and summarizes cluster markers and upregulated/downregulated marker counts |
+| `multi_sample_integrate.py` | Core step 2 implementation: `multi_h5ad_analysis(Anndata_analysis)` performs merging, Harmony integration, reclustering, cluster marker identification, and between-sample differential analysis |
 
-### `utils/`（Python 公共库）
+### `utils/` (Shared Python Utilities)
 
-| 文件 | 说明 |
+| File | Description |
 | --- | --- |
-| `config.py` | `ConfigParser`：读取 tab 分隔配置文件 |
-| `io.py` | `mkfolder()`（`makedirs` 语义）、`create_symlink_if_not_exists()` |
-| `logger.py` | `print_with_time()`、`Logger`：带时间戳日志 |
-| `parser.py` | `DataParser`：命令行 / 元数据解析 |
-| `colors.py` | 离散调色板定义 |
-| `runner.py` | `RInterface`：写 shell 脚本并用 `paralleltask` 本地多任务执行、`.done` 断点续跑 |
-| `rm_utils.py` | 上述功能的兼容副本（早期版本签名） |
+| `config.py` | `ConfigParser`: reads tab-delimited configuration files |
+| `io.py` | `mkfolder()` (with `makedirs` semantics), `create_symlink_if_not_exists()` |
+| `logger.py` | `print_with_time()`, `Logger`: timestamped logging |
+| `parser.py` | `DataParser`: command-line argument and metadata parsing |
+| `colors.py` | Discrete color palette definitions |
+| `runner.py` | `RInterface`: generates shell scripts, executes local parallel tasks using `paralleltask`, and supports resuming via `.done` checkpoints |
+| `rm_utils.py` | Compatibility copies of the above utilities (earlier function signatures) |
 
 ### `02.find_all_markers.R`
 
-整合对象上的 marker 发现，全部路径与阈值可用环境变量覆盖（`RDS_IN`、`OD`、`GENE_MAP`、
-`CLUSTER_COL`、`ASSAY` …）：
+Identifies markers in the integrated object. All paths and thresholds can be overridden using environment variables (`RDS_IN`, `OD`, `GENE_MAP`, `CLUSTER_COL`, `ASSAY` …):
 
-1. 读取整合后的 Seurat 对象，归一化 + scale；
-2. 去除组织外 stray bin（`STRAY_BARCODES`，人工在空间聚类图上确认的 V6_internode 离群点）；
-3. 基因 symbol → 基因 ID 映射（一对多时保留 symbol，避免丢基因）；
-4. `Seurat::FindAllMarkers`（Wilcoxon，cluster vs 其余）；
-5. 按 `p_val_adj < 0.05`、`avg_log2FC > 0.5`、`pct.1 > 0.2`、`pct.1 - pct.2 > 0.1`
-   过滤（阈值均为文件顶部常量），输出 TSV 与 RDS。
+1. Load the integrated Seurat object, normalize and scale the data.
+2. Remove stray bins outside the tissue (`STRAY_BARCODES`, outliers in V6_internode manually identified from spatial clustering plots).
+3. Map gene symbols to gene IDs (retain symbols for one-to-many mappings to avoid losing genes).
+4. Run `Seurat::FindAllMarkers` (Wilcoxon, each cluster vs. all others).
+5. Filter using `p_val_adj < 0.05`, `avg_log2FC > 0.5`, `pct.1 > 0.2`, and `pct.1 - pct.2 > 0.1` (all thresholds are constants defined at the top of the script), and export TSV and RDS files.
 
 ### `03.marker_cluster_plots.R`
 
-marker 相关所有图件，按节组织（文件头注释同步列出）：
+Generates marker-related figures, organized into the following sections (also listed in the script header):
 
-| 节 | 内容 |
+| Section | Description |
 | --- | --- |
-| Q1 | cluster 的 UMAP / t-SNE |
-| Q3 | marker 热图（Seurat + ComplexHeatmap）、降采样热图、每 cluster 的 GO BP 汇总 |
-| Q4 | marker 基因面板：每 cluster top marker、用户指定基因列表、被上游过滤掉的基因（改名后重绘） |
-| Q5 | 候选基因的空间网格图 |
-| Q6 | 植物激素基因集空间面板（xlsx 每个 sheet 一个激素） |
-| 末节 | 各单样本对象的 UMAP / t-SNE |
+| Q1 | Cluster UMAP / t-SNE |
+| Q3 | Marker heatmaps (Seurat + ComplexHeatmap), downsampled heatmaps, and GO BP summaries for each cluster |
+| Q4 | Marker gene panels: top markers per cluster, user-defined gene lists, and genes filtered out upstream (replotted after renaming) |
+| Q5 | Spatial grid plots of candidate genes |
+| Q6 | Spatial panels of plant hormone-related gene sets (one hormone per Excel worksheet) |
+| Final section | UMAP / t-SNE for each single-sample object |
 
-依赖上游 `stRNA_DZH/stRNA_basic/src`（编号工具库 `00.common.R` 等）、`pipeline_common.R`、
-`config/spatial_visualization.config`，路径均在文件 0 节集中配置。
+This script depends on the upstream `stRNA_DZH/stRNA_basic/src` directory (numbered utility scripts such as `00.common.R`), `pipeline_common.R`, and `config/spatial_visualization.config`. All paths are configured in Section 0 of the script.
 
 ---
 
-## 02. 拟时序（`02.Peseuodtime-analysis/`）
+## 02. Pseudotime Analysis (`02.Peseuodtime-analysis/`)
 
 ### `monocle2.R`
 
-基于 Seurat 对象的 monocle2 拟时序全流程，`getopt` 传参（`Rscript monocle2.R -h` 查看完整说明）。主要环节：
+A complete monocle2 pseudotime workflow based on Seurat objects, with command-line arguments parsed by `getopt` (run `Rscript monocle2.R -h` for full usage information). The main steps are:
 
-1. Seurat → `CellDataSet`（支持 `Spatial` assay；SCTransform / 内置归一化）；
-2. **排序基因选择**：`-r/--ordering_method` 支持 `HVG`、`dispersion`、`DEG` 及其组合，每种方法在
-   `ordering_by_<方法>/` 下独立出一整套结果；`-m/--extra_genes` 可强制加入排序基因；
-3. `DDRTree` 降维 + `orderCells`（`-R/--root_cell` 指定起点细胞类型或 barcode）；
-4. 轨迹图、密度图、小提琴图、State 饼图、State × 分组关联检验；
-5. **分支分析**（BEAM + 分支热图 + 分支基因 GO/KEGG 富集，富集脚本由 `-E/--enrich_script` 指定，
-   默认自动寻找 `enrich_analysis.R`）；
-6. 关键基因动态表达图（`-G/--gene_set`，只出图不参与排序）；
-7. **空间个性化图（60–65）**：切片面板、flow/bin/自相关图等，方向与点径由
-   `-M/-X/-Y/-Z` 控制，切片顺序由 `-A` 控制；
-8. 配色：cluster / labels / sample / State 四列全局统一、红绿色盲友好，可用
-   `-C/-T/-P/-L` 指定。
+1. Convert Seurat objects to `CellDataSet` (supports the `Spatial` assay; SCTransform / built-in normalization).
+2. **Ordering gene selection**: `-r/--ordering_method` supports `HVG`, `dispersion`, `DEG`, and combinations thereof. Each method produces a separate set of results under `ordering_by_<method>/`. Use `-m/--extra_genes` to forcibly include additional ordering genes.
+3. Perform `DDRTree` dimensionality reduction and `orderCells` (`-R/--root_cell` specifies the starting cell type or barcode).
+4. Generate trajectory plots, density plots, violin plots, State pie charts, and association tests between State and groups.
+5. **Branch analysis**: BEAM, branch heatmaps, and GO/KEGG enrichment of branch-associated genes. The enrichment script is specified by `-E/--enrich_script`, with `enrich_analysis.R` automatically located by default.
+6. Plot dynamic expression of key genes (`-G/--gene_set`; visualization only, not used for ordering).
+7. **Customized spatial plots (60–65)**: section panels, flow/bin/autocorrelation plots, etc. Orientation and point size are controlled by `-M/-X/-Y/-Z`, and section order by `-A`.
+8. Color schemes are consistent globally for cluster, labels, sample, and State, are red–green color vision deficiency friendly, and can be specified using `-C/-T/-P/-L`.
 
-实用的工程性参数：
+Useful workflow parameters:
 
-- `-D/--remove_celltype`：分析前删除指定细胞类型，并**自动失效相关缓存**；
-- `-O/--only_spatial`：只跑第 7 步空间图，直接复用 `ordering_by_*/*cds_after_ordering*.rds`
-  缓存，几秒内可反复调图；
-- `-j/--workers`：同时驱动 `sctransform` 的 future 后端与 monocle 的 PSOCK 并行；
-- 缓存：`hvg_cache.rds`、`differentialGeneTest_cache.rds`、`cds_after_ordering.rds`、
-  `branch_point_*` 等，重复运行自动跳过耗时步骤。
+- `-D/--remove_celltype`: remove specified cell types before analysis and **automatically invalidate relevant caches**.
+- `-O/--only_spatial`: run only the spatial plotting step (step 7), reusing cached `ordering_by_*/*cds_after_ordering*.rds` files to regenerate plots within seconds.
+- `-j/--workers`: controls both the `sctransform` future backend and monocle PSOCK parallelization.
+- Caches: `hvg_cache.rds`, `differentialGeneTest_cache.rds`, `cds_after_ordering.rds`, `branch_point_*`, etc. Computationally intensive steps are automatically skipped on subsequent runs.
 
 ### `run_monocle2_single.sh`
 
-单个 monocle2 任务的可运行示例（`V6_labels`，分组列 `labels`，起点 `GT`），
-同时作为调参 / 排错模板。批量运行使用流水线里的 Slurm 数组任务（`run_monocle2_pseudotime.slurm`
-+ `monocle2_jobs.tsv`，不在此目录）。脚本内集中定义：R 解释器、流水线目录、GO/KEGG 注释、
-基因过滤表、marker 基因集、样本顺序、cluster 配色。
+A runnable example of a single monocle2 job (`V6_labels`, grouping column `labels`, starting region `GT`), also serving as a template for parameter tuning and troubleshooting. Batch execution uses Slurm array jobs in the pipeline (`run_monocle2_pseudotime.slurm` + `monocle2_jobs.tsv`, not included in this directory). The script defines the R interpreter, pipeline directory, GO/KEGG annotations, gene filtering lists, marker gene sets, sample order, and cluster color schemes in one place.
 
 ---
 
-## 03. 区域水平联合分析（`03.Region_DE_enrichment/`）
+## 03. Region-Level Integrative Analysis (`03.Region_DE_enrichment/`)
 
-三个脚本按顺序执行，配置均集中在各文件 0 节（路径、区域映射、比较组、阈值）。
+The three scripts are executed sequentially. Configuration settings (paths, region mapping, comparison groups, and thresholds) are centralized in Section 0 of each script.
 
-### `01.ST_SM_spot_matching.R` —— SM 点位映射到 ST
+### `01.ST_SM_spot_matching.R` — Mapping SM Spots to ST
 
-把空间代谢组（SM，含有物理坐标与 `META` assay 的 spot 级 Seurat 对象）按坐标匹配到同一张切片的 ST spot，
-使每个 SM spot 获得其最近 ST spot 的 cluster 标签，从而在**区域水平**比较代谢物。
+Spatial metabolomics (SM) spots, represented by a spot-level Seurat object containing physical coordinates and a `META` assay, are matched by coordinates to ST spots in the same tissue section. Each SM spot inherits the cluster label of its nearest ST spot, enabling **region-level** metabolite comparisons.
 
-1. 重命名 SM barcode：`[sample]_[digits]` → `[digits]_[new_sample]`（`NAME_MAP` 维护新旧样本名对应）；
-2. 修复 `pca.meta` 降维键的非法字符（`pca.meta_` → `pcameta_`）；
-3. 同步重命名 image slot、重建 `orig.ident` 并校验；
-4. 每个切片用 **FNN 最近邻**匹配（自动尝试坐标翻转 + 可选整体平移微调）；
-5. QC 图件与统计表；
-6. 导出带 `st_cluster` 标签的 SM 对象（`OUT_RDS`，供 02/03 使用）。
+1. Rename SM barcodes: `[sample]_[digits]` → `[digits]_[new_sample]` (`NAME_MAP` maintains the correspondence between old and new sample names).
+2. Correct invalid characters in the `pca.meta` dimensionality reduction key (`pca.meta_` → `pcameta_`).
+3. Rename image slots accordingly, reconstruct `orig.ident`, and validate the changes.
+4. Perform **FNN nearest-neighbor matching** for each section (automatically try coordinate flipping, with optional global translation adjustment).
+5. Generate QC figures and summary statistics tables.
+6. Export the SM object with `st_cluster` labels (`OUT_RDS`, used by scripts 02/03).
 
-### `02.SM_region_DE_analysis.R` —— 区域水平代谢物差异
+### `02.SM_region_DE_analysis.R` — Region-Level Differential Metabolite Analysis
 
-- `REGION_MAP` 按固定映射把 ST cluster 转为区域名：`0 ~ "GT"; 1 ~ "Xyl"; 2 ~ "Phl"; 3 ~ "Epi"; 4 ~ "TB_EP"`，
-  映射后做一致性校验（出现 0–4 以外的标签直接报错，无 ST 匹配的 spot 记为 `NA` 并排除在差异检验之外）；
-- `META` assay 做 TIC（相对计数）归一化，并挂接 `m/z` → 化合物注释表；
-- `TB_EP` 在 `V8_internode_down` 中缺失，差异检验对象 `sm3` 整体剔除该区域
-  （`sm2` 仍保留全部 spot 用于空间可视化）；
-- 对 `COMPARISONS` 中的 4 组比较（`V8up_vs_V8down`、`V6internode_vs_V6node`、
-  `V6internode_vs_V8up`、`V6node_vs_V8down`）× 5 个区域分别做**非配对 t 检验**与
-  **Wilcoxon 秩和检验**，区域内 BH 校正；
-- 显著标准：`p_adj < 0.05` 且 `|log2FC| > 1`，并要求任一组检出比例 ≥ 10%；
-- 输出：`01.t_test/`、`02.wilcox_test/`（每个比较 × 区域一张全表 + 显著表），
-  以及 top 显著代谢物的 mean ± SD 柱状图。
+- Convert ST clusters to region names using the fixed `REGION_MAP`: `0 ~ "GT"; 1 ~ "Xyl"; 2 ~ "Phl"; 3 ~ "Epi"; 4 ~ "TB_EP"`. Validate consistency after mapping (labels outside 0–4 trigger an error; spots without an ST match are assigned `NA` and excluded from differential tests).
+- Apply TIC (total ion current; relative counts) normalization to the `META` assay and attach the `m/z`-to-compound annotation table.
+- Because `TB_EP` is absent from `V8_internode_down`, exclude this region entirely from the differential testing object `sm3` (`sm2` retains all spots for spatial visualization).
+- Perform **unpaired t-tests** and **Wilcoxon rank-sum tests** separately for the four comparisons in `COMPARISONS` (`V8up_vs_V8down`, `V6internode_vs_V6node`, `V6internode_vs_V8up`, `V6node_vs_V8down`) × five regions, with BH correction within each region.
+- Significance criteria: `p_adj < 0.05` and `|log2FC| > 1`, with a detection proportion ≥10% in at least one group.
+- Outputs: `01.t_test/` and `02.wilcox_test/` (one full results table and one significant results table per comparison × region), together with mean ± SD bar plots of the top significant metabolites.
 
-### `03.Region_gene_metabolite_expression.R` —— 区域基因 / 代谢物表达谱
+### `03.Region_gene_metabolite_expression.R` — Regional Gene Expression and Metabolite Abundance Profiles
 
-- 两组候选基因面板（12 个 + 15 个）的空间表达图；
-- 逐样本、样本 × 区域统计**检出基因 / 检出代谢物**，并做注释；
-- 代谢物筛选口径（本脚本唯一标准）：区域内总丰度 ≥ 该区域非零代谢物丰度的
-  **75% 分位数**（`ABUNDANCE_QUANTILE = 0.75`）；
-- 基因侧 QC：spot `nCount ≥ 200`、`nFeature ≥ 100`，feature 至少 10 个 spot 检出；
-- 汇总为一个多 sheet Excel：`Sample_summary` / `Region_summary` / `Abundance_Q75`
-  （`00.expressed_filter_statistics.xlsx`）。
+- Spatial expression plots for two candidate gene panels (12 and 15 genes).
+- Quantify and annotate **detected genes and metabolites** per sample and per sample × region.
+- Metabolite filtering criterion (the sole criterion used in this script): total abundance within a region ≥ the **75th percentile** of nonzero metabolite abundances in that region (`ABUNDANCE_QUANTILE = 0.75`).
+- Gene-level QC: spots with `nCount ≥ 200` and `nFeature ≥ 100`; features must be detected in at least 10 spots.
+- Summarize results in a multi-sheet Excel workbook containing `Sample_summary`, `Region_summary`, and `Abundance_Q75` (`00.expressed_filter_statistics.xlsx`).
 
 ---
 
-## 运行环境
+## 04. Pixel-level Spatial Metabolomics (`04.Spatial_metabolomics/`)
 
-| 模块 | 依赖 |
+This module analyzes MALDI-2 MSI data acquired on a Bruker timsTOF fleX at a pixel size of 50 µm. The exported vendor object contains 3,761 m/z features and 26,375 pixels. Compound identities are putative accurate-mass annotations because no MS/MS fragmentation was acquired. Sections are clustered separately to avoid clustering driven by differences in detection sensitivity. ST region labels serve as anatomical references rather than clustering inputs; SM cluster numbers are independent between sections.
+
+### Input data
+
+```text
+00_data/00_data/
+├── 01_counts_mtx/
+│   ├── counts.mtx
+│   ├── features.tsv
+│   ├── barcodes.tsv
+│   └── meta.tsv
+├── 02_annotation/curated_annotation.tsv
+└── 07_register/pixel_coords_st_frame.tsv
+```
+
+The annotation table is optional; registered coordinates are required. Annotation curation and ST–MSI registration are upstream preprocessing steps not implemented in these three R scripts. `methods.txt` documents annotation filtering (mass error ≤10 ppm), similarity-transform registration, and k-nearest-neighbor region label transfer (k=5, nearest distance ≤60 µm, agreement ≥60%).
+
+### `01_clustering_qc.R` — Pixel QC and clustering
+
+- Load the sparse matrix, metadata and registered coordinates; remove pixels without registered coordinates and summarize detected features, total ion counts and region labels. No feature-count filtering is applied by default (`--min_features 0`).
+- Process each section separately using LogNormalize (scale factor 10,000), vst variable feature selection (2,000 features), scaling, PCA (30 PCs), neighbor graph construction (first 15 PCs), Louvain clustering (resolutions 0.1–0.9; main resolution 0.4), and UMAP.
+- Assess agreement with ST regions using the adjusted Rand index (ARI).
+- Outputs: `01_clustering/objects/00_pixels_all.rds`, per-section `*_pixels.rds`, QC/resolution scan/cluster size/pixel label tables, UMAP plots and spatial cluster maps.
+
+### `02_cluster_markers.R` — Differential metabolites and cluster correlations
+
+- Within each section, compare each cluster against all remaining pixels using the Wilcoxon rank-sum test implemented in `presto::wilcoxauc`, with BH correction. Default criteria are `padj < 0.05`, `abs(logFC) >= 1` (natural-log scale), and `pct_in >= 10` (at least 10% of pixels in the cluster). Export the top 10 significant features per cluster.
+- Pool the union of significant features across sections, calculate cluster mean normalized log abundances (pseudobulk), and Z-score each feature within its own section. Clip heatmap values at ±2.5 and perform hierarchical clustering using Euclidean distance and complete linkage.
+- Assign `region_like` labels based on enrichment of each region relative to its section-wide background fraction. Calculate Pearson correlations from cluster mean profiles using all shared features, not only significant features.
+- Outputs: full and significant marker tables, `top_markers.tsv`, `union_features.tsv`, `cluster_region_like.tsv`, `cluster_mean_z.tsv`, and correlation matrices under `02_cluster_markers/tables/`, together with heatmaps under `figures/`.
+
+### `03_spatial_abundance.R` — Spatial abundance maps
+
+- Calculate relative abundance as `log1p(count / pixel library size × 10000)`; specify m/z features via `--features` or a two-column `--feature_file` (tag, feature).
+- Arrange sections in the order V6 node, V6 internode, V8 internode down, and V8 internode up, bottom-aligned at true relative scale, with default 500 µm gaps, 50 µm pixels and a common 1 mm scale bar.
+- Use a jet color map with a shared scale across sections for each feature, ranging from zero to the feature maximum plus 0.2 rounded upward to 0.1. Override the upper bound using `--scale_max` if needed.
+- Outputs: PNG/PDF maps for each feature under `03_abundance/figures/`, plus `tables/abundance_summary.tsv` and `tables/layout_geometry.tsv`.
+
+### Example commands (from the repository root)
+
+```bash
+Rscript 04.Spatial_metabolomics/01_clustering_qc.R --data 00_data/00_data --out results
+
+Rscript 04.Spatial_metabolomics/02_cluster_markers.R \
+  --objdir results/01_clustering/objects \
+  --ann 00_data/00_data/02_annotation/curated_annotation.tsv \
+  --out results
+
+Rscript 04.Spatial_metabolomics/03_spatial_abundance.R \
+  --obj results/01_clustering/objects/00_pixels_all.rds \
+  --features "140.0507-mz,307.0809-mz" --out results
+```
+
+### Reproducibility and interpretation notes
+
+- `methods.txt` reports R 4.5.3, Seurat 5.5.1, SeuratObject 5.4.0, Matrix 1.7-6, presto 1.1.0, ggplot2 4.0.3, patchwork 1.3.2, pheatmap, and RColorBrewer 1.1-3. Each script records `command.txt` and `session_info.txt`; the clustering and marker scripts default to seed 20261026.
+- Each tissue condition is represented by a single section. Pixels are not independent biological replicates; interpret differential tests alongside effect sizes and consistency across sections.
+- `presto::wilcoxauc` reports `pct_in` on a 0–100 percentage scale; the default `--pct_in 10` corresponds to 10% detection.
+- The fixed ST mapping is 0 = GT, 1 = Xyl, 2 = Phl, 3 = Epi, 4 = TB_EP. Module 04 reads `st_region` directly; SM cluster numbers are independent of ST region IDs.
+
+---
+
+## Software Environment and Dependencies
+
+| Module | Dependencies |
 | --- | --- |
-| 01 step 1/2 | Python 3 + `scanpy`、`anndata`、`harmonypy`、`leidenalg`、`matplotlib`（conda `Stereo` 环境）；`paralleltask`（`utils/runner.py`） |
-| 01 R 脚本 / 02 / 03 | R + `Seurat`、`dplyr`、`ComplexHeatmap`、`patchwork`、`FNN`、`monocle2`、`getopt`、`openxlsx`、`readxl`、`data.table` |
-| 上游流水线（外部依赖） | `stRNA_DZH/stRNA_basic/src/*.R`、`pipeline_common.R`、`Plant_cell_Theme.R`、`config/spatial_visualization.config` |
-| 参考数据 | *Zea mays* B73 RefGen_v4 基因组与注释、`gene_id_name` 映射表、线粒体/质体/核糖体基因表、玉米 GO/KEGG 注释、SM 化合物鉴定表 |
+| 04 | R + `Seurat`, `Matrix`, `ggplot2`, `patchwork`, `presto`, `pheatmap`, `RColorBrewer`; exported MSI matrix and registered coordinates |
+| 01 steps 1/2 | Python 3 + `scanpy`, `anndata`, `harmonypy`, `leidenalg`, `matplotlib` (conda `Stereo` environment); `paralleltask` (`utils/runner.py`) |
+| 01 R scripts / 02 / 03 | R + `Seurat`, `dplyr`, `ComplexHeatmap`, `patchwork`, `FNN`, `monocle2`, `getopt`, `openxlsx`, `readxl`, `data.table` |
+| Upstream pipeline (external dependencies) | `stRNA_DZH/stRNA_basic/src/*.R`, `pipeline_common.R`, `Plant_cell_Theme.R`, `config/spatial_visualization.config` |
+| Reference data | *Zea mays* B73 RefGen_v4 genome and annotation, `gene_id_name` mapping table, mitochondrial/plastid/ribosomal gene lists, maize GO/KEGG annotations, and SM compound identification table |
 
 ---
 
-## 使用注意
+## Usage Notes
 
-1. **路径需改**：R 脚本（`02.find_all_markers.R`、`03.marker_cluster_plots.R`、`02/03` 三个脚本）
-   的输入输出路径写在文件开头的“0. Configuration”段，换机器时只改这一段即可；
-   前两个 R 脚本另支持环境变量覆盖。
-2. **参数集中在配置**：01 的所有阈值/参数在 `config_harmony_EN.txt`；03 的比较组、
-   区域映射、显著阈值在脚本 0 节。
-3. **区域命名固定**：`0 ~ "GT"; 1 ~ "Xyl"; 2 ~ "Phl"; 3 ~ "Epi"; 4 ~ "TB_EP"`，
-   该映射贯穿 02/03 的全部结果与 cluster 配色顺序，改动前需同步所有脚本。
-4. **可重跑性**：monocle2 有分级缓存，`-O` 可只重绘空间图；`02.find_all_markers.R`
-   的 stray bin 列表为人工确认结果，换数据时需重新核对。
-5. **目录名拼写**：`02.Peseuodtime-analysis` 保持原样，脚本与文档引用均按此路径。
+1. **Update paths:** Input and output paths in the R scripts (`02.find_all_markers.R`, `03.marker_cluster_plots.R`, and the three scripts referenced under `02/03`) are defined in the initial “0. Configuration” section. Modify this section when moving to another machine. The first two R scripts also support environment variable overrides.
+2. **Centralized configuration:** All thresholds and parameters for module 01 are defined in `config_harmony_EN.txt`. Comparison groups, region mapping, and significance thresholds for module 03 are defined in Section 0 of the scripts.
+3. **Fixed region naming:** `0 ~ "GT"; 1 ~ "Xyl"; 2 ~ "Phl"; 3 ~ "Epi"; 4 ~ "TB_EP"`. This mapping is used throughout the results of modules 02/03 and determines cluster color order. Synchronize all relevant scripts before making changes.
+4. **Rerunning analyses:** monocle2 uses hierarchical caching; `-O` allows spatial plots to be regenerated independently. The stray bin list in `02.find_all_markers.R` was manually verified and must be reassessed when using new data.
+5. **Directory spelling:** `02.Peseuodtime-analysis` is retained unchanged, and all script and documentation references follow this path.

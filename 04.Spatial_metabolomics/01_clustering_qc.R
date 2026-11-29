@@ -67,7 +67,7 @@ sample_map <- c(V6node            = "V6_node",
                 V8internode_down  = "V8_internode_down",
                 V8internode_up    = "V8_internode_up")
 
-region_levels <- c("GT", "Phl", "Xyl", "Epi", "TB_EP")
+region_levels <- c("GT", "Xyl", "Phl", "Epi", "TB_EP")
 region_cols <- c(GT = "#4D4D4D", Phl = "#377EB8", Xyl = "#E41A1C",
                  Epi = "#4DAF4A", TB_EP = "#FF7F00")
 sample_cols <- c(V6_node = "#4E79A7", V6_internode = "#F28E2B",

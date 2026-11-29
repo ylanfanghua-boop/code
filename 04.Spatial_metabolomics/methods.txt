@@ -48,7 +48,7 @@ outlines on a 20 µm grid after Gaussian smoothing (sigma = 1.6), using a coarse
 rotation search (1 degree steps within +/-12 degrees of the initial angle)
 followed by Nelder-Mead refinement. Outline Dice values were 0.77-0.85, and the
 median distance from a pixel to the nearest transcriptome spot was 16-16.5 µm.
-Tissue labels (GT, Phl, Xyl, Epi and TB_EP, corresponding to Leiden clusters
+Tissue labels (GT, Xyl, Phl, Epi and TB_EP, corresponding to Leiden clusters
 0-4 of the transcriptome data) were transferred to pixels by a k-nearest
 neighbour vote (k = 5). A pixel was labelled only when its nearest spot was
 within 60 µm and at least 60% of the five neighbours agreed; otherwise the
